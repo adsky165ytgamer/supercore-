@@ -1,0 +1,152 @@
+{
+  "entities": {
+    "DeviceSlot": {
+      "title": "DeviceSlot",
+      "description": "Owner-scoped SuperCore v4 Android device slot state, FCM token, and hardware identity record.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "deviceSlotId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^device_[a-zA-Z0-9_\\-]+$"
+        },
+        "hardwareInstallId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fcmToken": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "tier": {
+          "type": "string",
+          "enum": ["LOW", "MID", "HIGH", "UNKNOWN"]
+        },
+        "sessionEpoch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "reachable": {
+          "type": "boolean"
+        },
+        "sdkInt": {
+          "type": "integer"
+        },
+        "release": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "object"
+        },
+        "updatedAt": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "deviceSlotId",
+        "hardwareInstallId",
+        "tier",
+        "sessionEpoch",
+        "reachable",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "InstallEvent": {
+      "title": "InstallEvent",
+      "description": "Immutable APK staging and InstallStatusReceiver telemetry event.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "deviceSlotId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^device_[a-zA-Z0-9_\\-]+$"
+        },
+        "hardwareInstallId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "installSessionId": {
+          "type": "integer"
+        },
+        "sha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "versionCode": {
+          "type": "integer"
+        },
+        "postRestartSessionEpoch": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "STAGED",
+            "STATUS_PENDING_USER_ACTION",
+            "STATUS_SUCCESS",
+            "STATUS_FAILURE",
+            "CHECKSUM_MISMATCH",
+            "INSTALL_REJECTED"
+          ]
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "createdAt": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "deviceSlotId",
+        "hardwareInstallId",
+        "installSessionId",
+        "sha256",
+        "versionCode",
+        "status",
+        "message",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/devices/{deviceSlotId}": {
+      "schema": {
+        "$ref": "#/entities/DeviceSlot"
+      },
+      "description": "Owner-isolated SuperCore device slot mappings, FCM token, and latest diagnostic snapshots."
+    },
+    "/installEvents/{eventId}": {
+      "schema": {
+        "$ref": "#/entities/InstallEvent"
+      },
+      "description": "Owner-isolated append-only APK staging and InstallStatusReceiver telemetry records."
+    }
+  }
+}

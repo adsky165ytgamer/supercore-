@@ -1,0 +1,40 @@
+name: Deploy SuperCore v4 CLI to Firebase Hosting
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build_and_deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run unit tests and typecheck
+        run: npm test && npm run lint
+
+      - name: Build production bundle
+        env:
+          VITE_SUPERCORE_RELAY_URL: https://asia-south1-gen-lang-client-0675781359.cloudfunctions.net
+          VITE_FIRESTORE_DATABASE_ID: ai-studio-android-supercor-c55820a3-5a99-4b56-b7a0-c8a46bf45794
+        run: npm run build
+
+      - name: Deploy to Firebase Hosting (gen-lang-client-0675781359)
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_GEN_LANG_CLIENT_0675781359 }}
+          channelId: live
+          projectId: gen-lang-client-0675781359

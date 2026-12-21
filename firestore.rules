@@ -1,0 +1,189 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isValidDevice(data) {
+      return data.keys().hasAll([
+        'ownerUid',
+        'deviceSlotId',
+        'hardwareInstallId',
+        'tier',
+        'sessionEpoch',
+        'reachable',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerUid',
+        'deviceSlotId',
+        'hardwareInstallId',
+        'fcmToken',
+        'tier',
+        'sessionEpoch',
+        'reachable',
+        'sdkInt',
+        'release',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.ownerUid is string
+      && data.ownerUid == request.auth.uid
+      && isValidId(data.ownerUid)
+      && data.deviceSlotId is string
+      && data.deviceSlotId.size() >= 1
+      && data.deviceSlotId.size() <= 64
+      && data.deviceSlotId.matches('^device_[a-zA-Z0-9_\\-]+$')
+      && data.hardwareInstallId is string
+      && data.hardwareInstallId.size() >= 1
+      && data.hardwareInstallId.size() <= 128
+      && data.hardwareInstallId.matches('^[a-zA-Z0-9_\\-]+$')
+      && data.deviceSlotId != data.hardwareInstallId
+      && (!('fcmToken' in data) || (data.fcmToken is string && data.fcmToken.size() <= 512))
+      && data.tier in ['LOW', 'MID', 'HIGH', 'UNKNOWN']
+      && data.sessionEpoch is string
+      && data.sessionEpoch.size() >= 1
+      && data.sessionEpoch.size() <= 64
+      && data.reachable is bool
+      && (!('sdkInt' in data) || (data.sdkInt is int && data.sdkInt >= 0 && data.sdkInt <= 100))
+      && (!('release' in data) || (data.release is string && data.release.size() <= 32))
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidInstallEvent(data) {
+      return data.keys().hasAll([
+        'ownerUid',
+        'deviceSlotId',
+        'hardwareInstallId',
+        'installSessionId',
+        'sha256',
+        'versionCode',
+        'status',
+        'message',
+        'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerUid',
+        'deviceSlotId',
+        'hardwareInstallId',
+        'installSessionId',
+        'sha256',
+        'versionCode',
+        'postRestartSessionEpoch',
+        'status',
+        'message',
+        'createdAt'
+      ])
+      && data.ownerUid is string
+      && data.ownerUid == request.auth.uid
+      && isValidId(data.ownerUid)
+      && data.deviceSlotId is string
+      && data.deviceSlotId.size() >= 1
+      && data.deviceSlotId.size() <= 64
+      && data.deviceSlotId.matches('^device_[a-zA-Z0-9_\\-]+$')
+      && data.hardwareInstallId is string
+      && data.hardwareInstallId.size() >= 1
+      && data.hardwareInstallId.size() <= 128
+      && data.hardwareInstallId.matches('^[a-zA-Z0-9_\\-]+$')
+      && data.deviceSlotId != data.hardwareInstallId
+      && data.installSessionId is int
+      && data.installSessionId >= 0
+      && data.sha256 is string
+      && data.sha256.size() == 64
+      && data.sha256.matches('^[a-f0-9]{64}$')
+      && data.versionCode is int
+      && data.versionCode >= 0
+      && (!('postRestartSessionEpoch' in data) || (data.postRestartSessionEpoch is string && data.postRestartSessionEpoch.size() <= 64))
+      && data.status in [
+        'STAGED',
+        'STATUS_PENDING_USER_ACTION',
+        'STATUS_SUCCESS',
+        'STATUS_FAILURE',
+        'CHECKSUM_MISMATCH',
+        'INSTALL_REJECTED'
+      ]
+      && data.message is string
+      && data.message.size() <= 512
+      && data.createdAt is timestamp;
+    }
+
+    match /devices/{deviceSlotId} {
+      allow get: if isSignedIn()
+        && isValidId(deviceSlotId)
+        && existing().ownerUid == request.auth.uid;
+
+      allow list: if isSignedIn()
+        && resource.data.ownerUid == request.auth.uid;
+
+      allow create: if isSignedIn()
+        && isValidId(deviceSlotId)
+        && isValidDevice(incoming())
+        && incoming().deviceSlotId == deviceSlotId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(deviceSlotId)
+        && isValidDevice(incoming())
+        && existing().ownerUid == request.auth.uid
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().deviceSlotId == existing().deviceSlotId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'hardwareInstallId',
+          'fcmToken',
+          'tier',
+          'sessionEpoch',
+          'reachable',
+          'sdkInt',
+          'release',
+          'updatedAt'
+        ]);
+
+      allow delete: if isSignedIn()
+        && isValidId(deviceSlotId)
+        && existing().ownerUid == request.auth.uid;
+    }
+
+    match /installEvents/{eventId} {
+      allow get: if isSignedIn()
+        && isValidId(eventId)
+        && existing().ownerUid == request.auth.uid;
+
+      allow list: if isSignedIn()
+        && resource.data.ownerUid == request.auth.uid;
+
+      allow create: if isSignedIn()
+        && isValidId(eventId)
+        && isValidInstallEvent(incoming())
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isSignedIn()
+        && isValidId(eventId)
+        && existing().ownerUid == request.auth.uid;
+    }
+  }
+}

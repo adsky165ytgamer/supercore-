@@ -1,0 +1,8 @@
+{
+  "name": "SuperCore v4 Control Panel",
+  "description": "PowerShell-style CLI control panel and relay bridge for SuperCore v4 Android fleet diagnostics, registry management, and manual APK update staging.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

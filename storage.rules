@@ -1,0 +1,28 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    match /updates/{deviceSlotId}/{fileName} {
+      allow read: if request.auth != null
+        && request.auth.token.email_verified == true
+        && resource.metadata.ownerUid == request.auth.uid;
+
+      allow create, update: if request.auth != null
+        && request.auth.token.email_verified == true
+        && deviceSlotId.matches('^device_[a-zA-Z0-9_\\-]+$')
+        && fileName.matches('^[a-zA-Z0-9._-]+\\.apk$')
+        && request.resource.size > 0
+        && request.resource.size <= 104857600
+        && request.resource.metadata.ownerUid == request.auth.uid
+        && request.resource.metadata.deviceSlotId == deviceSlotId
+        && request.resource.metadata.sha256.matches('^[a-f0-9]{64}$');
+
+      allow delete: if request.auth != null
+        && request.auth.token.email_verified == true
+        && resource.metadata.ownerUid == request.auth.uid;
+    }
+  }
+}
